@@ -1,0 +1,423 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Hardened Helper Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isNumericInRange(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    // --- Validation Helpers ---
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             data.email is string && data.email.size() <= 200;
+    }
+
+    function isValidHealthcareAccount(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.providerName is string && data.providerName.size() >= 1 && data.providerName.size() <= 100 &&
+             data.portalType in ['MYCHART', 'MHEALTH', 'LABCORP', 'QUEST', 'OTHER'] &&
+             data.organization is string && data.organization.size() >= 1 && data.organization.size() <= 120 &&
+             data.memberHandle is string && data.memberHandle.size() >= 1 && data.memberHandle.size() <= 100 &&
+             data.status in ['CONNECTED', 'SYNCING', 'NEEDS_ATTENTION'] &&
+             data.syncAppointments is bool &&
+             data.syncRecords is bool &&
+             data.syncBilling is bool &&
+             data.lastSyncedLabel is string && data.lastSyncedLabel.size() <= 64;
+    }
+
+    function isValidAppointment(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.providerName is string && data.providerName.size() >= 1 && data.providerName.size() <= 100 &&
+             data.specialty is string && data.specialty.size() >= 1 && data.specialty.size() <= 80 &&
+             data.location is string && data.location.size() >= 1 && data.location.size() <= 160 &&
+             data.portalSource is string && data.portalSource.size() >= 1 && data.portalSource.size() <= 80 &&
+             data.scheduledAtMillis is int && data.scheduledAtMillis > 0 &&
+             data.reminderEnabled is bool &&
+             data.reminderMinutesBefore is int && data.reminderMinutesBefore >= 0 && data.reminderMinutesBefore <= 10080 &&
+             data.notes is string && data.notes.size() <= 600 &&
+             data.status in ['UPCOMING', 'COMPLETED', 'CANCELLED'];
+    }
+
+    function isValidMedicalRecord(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.category in ['LABS', 'IMAGING', 'MEDICATIONS', 'IMMUNIZATIONS', 'VISIT_NOTES'] &&
+             data.portalSource is string && data.portalSource.size() >= 1 && data.portalSource.size() <= 80 &&
+             data.providerName is string && data.providerName.size() >= 1 && data.providerName.size() <= 100 &&
+             data.recordedDateLabel is string && data.recordedDateLabel.size() >= 1 && data.recordedDateLabel.size() <= 64 &&
+             data.recordedAtMillis is int && data.recordedAtMillis > 0 &&
+             data.summary is string && data.summary.size() <= 1000 &&
+             data.keyMetric is string && data.keyMetric.size() <= 120 &&
+             data.flagged is bool;
+    }
+
+    function isValidWearableDevice(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 100 &&
+             data.deviceType in ['CGM', 'FITNESS_TRACKER', 'SMARTWATCH', 'BP_CUFF'] &&
+             data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 80 &&
+             data.batteryPercent is int && data.batteryPercent >= 0 && data.batteryPercent <= 100 &&
+             data.connected is bool &&
+             data.lastSyncLabel is string && data.lastSyncLabel.size() <= 64;
+    }
+
+    function isValidWearableReading(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.metricType in ['GLUCOSE', 'HEART_RATE', 'STEPS', 'SLEEP_HOURS', 'SPO2'] &&
+             isNumericInRange(data.value, 0, 250000) &&
+             data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 24 &&
+             data.contextTag in ['FASTING', 'PRE_MEAL', 'POST_MEAL', 'CGM_AUTO', 'RESTING', 'ACTIVE'] &&
+             data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 100 &&
+             data.recordedAtMillis is int && data.recordedAtMillis > 0;
+    }
+
+    function isValidProcedurePlan(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.guideId is string && data.guideId.size() >= 1 && data.guideId.size() <= 80 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.cptCode is string && data.cptCode.size() <= 24 &&
+             data.surgeonName is string && data.surgeonName.size() >= 1 && data.surgeonName.size() <= 100 &&
+             data.facilityName is string && data.facilityName.size() >= 1 && data.facilityName.size() <= 140 &&
+             data.facilityType in ['HOSPITAL_OUTPATIENT', 'AMBULATORY_CENTER', 'INPATIENT'] &&
+             data.scheduledAtMillis is int && data.scheduledAtMillis > 0 &&
+             isNumericInRange(data.estimatedBilledCost, 0, 2000000) &&
+             data.completedChecklistIds is list && data.completedChecklistIds.size() <= 25 &&
+             (data.completedChecklistIds.size() == 0 || data.completedChecklistIds[0] is string) &&
+             data.notes is string && data.notes.size() <= 600 &&
+             data.status in ['UPCOMING', 'COMPLETED'];
+    }
+
+    function isValidInsurancePlan(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.carrierName is string && data.carrierName.size() >= 1 && data.carrierName.size() <= 100 &&
+             data.planName is string && data.planName.size() >= 1 && data.planName.size() <= 120 &&
+             data.memberId is string && data.memberId.size() >= 1 && data.memberId.size() <= 64 &&
+             data.groupNumber is string && data.groupNumber.size() <= 64 &&
+             data.networkType in ['PPO', 'HMO', 'EPO', 'HDHP', 'MEDICARE'] &&
+             isNumericInRange(data.annualDeductible, 0, 100000) &&
+             isNumericInRange(data.deductibleMet, 0, 100000) &&
+             isNumericInRange(data.oopMax, 0, 200000) &&
+             isNumericInRange(data.oopMet, 0, 200000) &&
+             data.coinsurancePercent is int && data.coinsurancePercent >= 0 && data.coinsurancePercent <= 100 &&
+             isNumericInRange(data.specialistCopay, 0, 5000) &&
+             data.isPrimary is bool;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isValidUserProfile(incoming()) &&
+                       isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /healthcareAccounts/{accountId} {
+        allow get: if isOwner(userId) && isValidId(accountId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(accountId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'providerName', 'portalType', 'organization', 'memberHandle',
+                           'status', 'syncAppointments', 'syncRecords', 'syncBilling',
+                           'lastSyncedLabel', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'providerName', 'portalType', 'organization', 'memberHandle',
+                           'status', 'syncAppointments', 'syncRecords', 'syncBilling',
+                           'lastSyncedLabel', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidHealthcareAccount(incoming());
+
+        allow update: if isValidHealthcareAccount(incoming()) &&
+                         isOwner(userId) &&
+                         isValidId(accountId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'providerName', 'portalType', 'organization', 'memberHandle',
+                           'status', 'syncAppointments', 'syncRecords', 'syncBilling',
+                           'lastSyncedLabel', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(accountId);
+      }
+
+      match /appointments/{appointmentId} {
+        allow get: if isOwner(userId) && isValidId(appointmentId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(appointmentId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'providerName', 'specialty', 'location',
+                           'portalSource', 'scheduledAtMillis', 'reminderEnabled',
+                           'reminderMinutesBefore', 'notes', 'status', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'providerName', 'specialty', 'location',
+                           'portalSource', 'scheduledAtMillis', 'reminderEnabled',
+                           'reminderMinutesBefore', 'notes', 'status', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidAppointment(incoming());
+
+        allow update: if isValidAppointment(incoming()) &&
+                         isOwner(userId) &&
+                         isValidId(appointmentId) &&
+                         existing().status == 'UPCOMING' &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         (
+                           (incoming().diff(existing()).affectedKeys().hasOnly(['reminderEnabled', 'reminderMinutesBefore', 'updatedAt'])) ||
+                           (incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+                           (incoming().diff(existing()).affectedKeys().hasOnly([
+                             'title', 'providerName', 'specialty', 'location', 'portalSource',
+                             'scheduledAtMillis', 'reminderEnabled', 'reminderMinutesBefore', 'notes', 'status', 'updatedAt'
+                           ]))
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(appointmentId);
+      }
+
+      match /medicalRecords/{recordId} {
+        allow get: if isOwner(userId) && isValidId(recordId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(recordId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'category', 'portalSource', 'providerName',
+                           'recordedDateLabel', 'recordedAtMillis', 'summary', 'keyMetric',
+                           'flagged', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'category', 'portalSource', 'providerName',
+                           'recordedDateLabel', 'recordedAtMillis', 'summary', 'keyMetric',
+                           'flagged', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidMedicalRecord(incoming());
+
+        allow update: if isValidMedicalRecord(incoming()) &&
+                         isOwner(userId) &&
+                         isValidId(recordId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'category', 'portalSource', 'providerName',
+                           'recordedDateLabel', 'recordedAtMillis', 'summary', 'keyMetric',
+                           'flagged', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(recordId);
+      }
+
+      match /wearableDevices/{deviceId} {
+        allow get: if isOwner(userId) && isValidId(deviceId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(deviceId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'deviceName', 'deviceType', 'brand',
+                           'batteryPercent', 'connected', 'lastSyncLabel', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'deviceName', 'deviceType', 'brand',
+                           'batteryPercent', 'connected', 'lastSyncLabel', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidWearableDevice(incoming());
+
+        allow update: if isValidWearableDevice(incoming()) &&
+                         isOwner(userId) &&
+                         isValidId(deviceId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'deviceName', 'deviceType', 'brand', 'batteryPercent',
+                           'connected', 'lastSyncLabel', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(deviceId);
+      }
+
+      match /wearableReadings/{readingId} {
+        allow get: if isOwner(userId) && isValidId(readingId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(readingId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'metricType', 'value', 'unit', 'contextTag',
+                           'deviceName', 'recordedAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'metricType', 'value', 'unit', 'contextTag',
+                           'deviceName', 'recordedAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidWearableReading(incoming());
+
+        allow update: if isValidWearableReading(incoming()) &&
+                         isOwner(userId) &&
+                         isValidId(readingId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'value', 'unit', 'contextTag', 'deviceName', 'recordedAtMillis', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(readingId);
+      }
+
+      match /procedures/{procedureId} {
+        allow get: if isOwner(userId) && isValidId(procedureId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(procedureId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'guideId', 'title', 'cptCode', 'surgeonName',
+                           'facilityName', 'facilityType', 'scheduledAtMillis',
+                           'estimatedBilledCost', 'completedChecklistIds', 'notes',
+                           'status', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'guideId', 'title', 'cptCode', 'surgeonName',
+                           'facilityName', 'facilityType', 'scheduledAtMillis',
+                           'estimatedBilledCost', 'completedChecklistIds', 'notes',
+                           'status', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidProcedurePlan(incoming());
+
+        allow update: if isValidProcedurePlan(incoming()) &&
+                         isOwner(userId) &&
+                         isValidId(procedureId) &&
+                         existing().status == 'UPCOMING' &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         (
+                           (incoming().diff(existing()).affectedKeys().hasOnly(['completedChecklistIds', 'updatedAt'])) ||
+                           (incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+                           (incoming().diff(existing()).affectedKeys().hasOnly([
+                             'guideId', 'title', 'cptCode', 'surgeonName', 'facilityName',
+                             'facilityType', 'scheduledAtMillis', 'estimatedBilledCost',
+                             'completedChecklistIds', 'notes', 'status', 'updatedAt'
+                           ]))
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(procedureId);
+      }
+
+      match /insurancePlans/{planId} {
+        allow get: if isOwner(userId) && isValidId(planId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(planId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'carrierName', 'planName', 'memberId', 'groupNumber',
+                           'networkType', 'annualDeductible', 'deductibleMet', 'oopMax',
+                           'oopMet', 'coinsurancePercent', 'specialistCopay', 'isPrimary',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'carrierName', 'planName', 'memberId', 'groupNumber',
+                           'networkType', 'annualDeductible', 'deductibleMet', 'oopMax',
+                           'oopMet', 'coinsurancePercent', 'specialistCopay', 'isPrimary',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidInsurancePlan(incoming());
+
+        allow update: if isValidInsurancePlan(incoming()) &&
+                         isOwner(userId) &&
+                         isValidId(planId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'carrierName', 'planName', 'memberId', 'groupNumber',
+                           'networkType', 'annualDeductible', 'deductibleMet', 'oopMax',
+                           'oopMet', 'coinsurancePercent', 'specialistCopay', 'isPrimary', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(planId);
+      }
+    }
+  }
+}

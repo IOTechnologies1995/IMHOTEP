@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">Imhotep</string>
+    <string name="brand_wordmark">IMHOTEP</string>
+    <string name="brand_subtitle">Sovereign Health Command</string>
+    <string name="auth_headline">Unify Your Care, Clarity in Every Metric</string>
+    <string name="auth_description">Link MyChart, MHealth, wearables, glucose monitors, surgical prep guides, and insurance cost navigation in one encrypted vault.</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="nav_sanctum">Sanctum</string>
+    <string name="nav_portals">Portals</string>
+    <string name="nav_vitals">Vitals</string>
+    <string name="nav_guides">Procedures</string>
+    <string name="nav_costs">Costs</string>
+    <string name="samsung_watch_title">Samsung Galaxy Watch</string>
+    <string name="samsung_watch_subtitle">Wear OS Data Layer &amp; BLE Heart Rate GATT</string>
+</resources>

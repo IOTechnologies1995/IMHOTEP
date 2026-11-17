@@ -1,0 +1,282 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated IMHOTEP user profile and preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "email": { "type": "string", "description": "User email address (PII, owner-only)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": ["userId", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "HealthcareAccount": {
+      "title": "HealthcareAccount",
+      "description": "Linked external healthcare portal such as MyChart, MHealth, LabCorp, or Quest.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID." },
+        "providerName": { "type": "string", "description": "Display name of the portal (e.g., MyChart, MHealth)." },
+        "portalType": { "type": "string", "enum": ["MYCHART", "MHEALTH", "LABCORP", "QUEST", "OTHER"] },
+        "organization": { "type": "string", "description": "Hospital or health network name." },
+        "memberHandle": { "type": "string", "description": "Portal username or masked MRN identifier." },
+        "status": { "type": "string", "enum": ["CONNECTED", "SYNCING", "NEEDS_ATTENTION"] },
+        "syncAppointments": { "type": "boolean" },
+        "syncRecords": { "type": "boolean" },
+        "syncBilling": { "type": "boolean" },
+        "lastSyncedLabel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "providerName",
+        "portalType",
+        "organization",
+        "memberHandle",
+        "status",
+        "syncAppointments",
+        "syncRecords",
+        "syncBilling",
+        "lastSyncedLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Medical appointment with reminder configuration and portal origin.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "providerName": { "type": "string" },
+        "specialty": { "type": "string" },
+        "location": { "type": "string" },
+        "portalSource": { "type": "string" },
+        "scheduledAtMillis": { "type": "integer" },
+        "reminderEnabled": { "type": "boolean" },
+        "reminderMinutesBefore": { "type": "integer" },
+        "notes": { "type": "string" },
+        "status": { "type": "string", "enum": ["UPCOMING", "COMPLETED", "CANCELLED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "title",
+        "providerName",
+        "specialty",
+        "location",
+        "portalSource",
+        "scheduledAtMillis",
+        "reminderEnabled",
+        "reminderMinutesBefore",
+        "notes",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MedicalRecord": {
+      "title": "MedicalRecord",
+      "description": "Organized medical record imported from linked portals or logged by the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string", "enum": ["LABS", "IMAGING", "MEDICATIONS", "IMMUNIZATIONS", "VISIT_NOTES"] },
+        "portalSource": { "type": "string" },
+        "providerName": { "type": "string" },
+        "recordedDateLabel": { "type": "string" },
+        "recordedAtMillis": { "type": "integer" },
+        "summary": { "type": "string" },
+        "keyMetric": { "type": "string" },
+        "flagged": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "title",
+        "category",
+        "portalSource",
+        "providerName",
+        "recordedDateLabel",
+        "recordedAtMillis",
+        "summary",
+        "keyMetric",
+        "flagged",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WearableDevice": {
+      "title": "WearableDevice",
+      "description": "Linked fitness tracker, smartwatch, or continuous glucose monitor.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "deviceName": { "type": "string" },
+        "deviceType": { "type": "string", "enum": ["CGM", "FITNESS_TRACKER", "SMARTWATCH", "BP_CUFF"] },
+        "brand": { "type": "string" },
+        "batteryPercent": { "type": "integer" },
+        "connected": { "type": "boolean" },
+        "lastSyncLabel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "deviceName",
+        "deviceType",
+        "brand",
+        "batteryPercent",
+        "connected",
+        "lastSyncLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WearableReading": {
+      "title": "WearableReading",
+      "description": "Biometric or glucose telemetry reading from wearables or sensors.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "metricType": { "type": "string", "enum": ["GLUCOSE", "HEART_RATE", "STEPS", "SLEEP_HOURS", "SPO2"] },
+        "value": { "type": "number" },
+        "unit": { "type": "string" },
+        "contextTag": { "type": "string", "enum": ["FASTING", "PRE_MEAL", "POST_MEAL", "CGM_AUTO", "RESTING", "ACTIVE"] },
+        "deviceName": { "type": "string" },
+        "recordedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "metricType",
+        "value",
+        "unit",
+        "contextTag",
+        "deviceName",
+        "recordedAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProcedurePlan": {
+      "title": "ProcedurePlan",
+      "description": "Upcoming surgical procedure tracker with pre-op checklist progress and cost inputs.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "guideId": { "type": "string" },
+        "title": { "type": "string" },
+        "cptCode": { "type": "string" },
+        "surgeonName": { "type": "string" },
+        "facilityName": { "type": "string" },
+        "facilityType": { "type": "string", "enum": ["HOSPITAL_OUTPATIENT", "AMBULATORY_CENTER", "INPATIENT"] },
+        "scheduledAtMillis": { "type": "integer" },
+        "estimatedBilledCost": { "type": "number" },
+        "completedChecklistIds": { "type": "array" },
+        "notes": { "type": "string" },
+        "status": { "type": "string", "enum": ["UPCOMING", "COMPLETED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "guideId",
+        "title",
+        "cptCode",
+        "surgeonName",
+        "facilityName",
+        "facilityType",
+        "scheduledAtMillis",
+        "estimatedBilledCost",
+        "completedChecklistIds",
+        "notes",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InsurancePlan": {
+      "title": "InsurancePlan",
+      "description": "User health insurance plan parameters used for procedure cost navigation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "carrierName": { "type": "string" },
+        "planName": { "type": "string" },
+        "memberId": { "type": "string" },
+        "groupNumber": { "type": "string" },
+        "networkType": { "type": "string", "enum": ["PPO", "HMO", "EPO", "HDHP", "MEDICARE"] },
+        "annualDeductible": { "type": "number" },
+        "deductibleMet": { "type": "number" },
+        "oopMax": { "type": "number" },
+        "oopMet": { "type": "number" },
+        "coinsurancePercent": { "type": "integer" },
+        "specialistCopay": { "type": "number" },
+        "isPrimary": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "carrierName",
+        "planName",
+        "memberId",
+        "groupNumber",
+        "networkType",
+        "annualDeductible",
+        "deductibleMet",
+        "oopMax",
+        "oopMet",
+        "coinsurancePercent",
+        "specialistCopay",
+        "isPrimary",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile document."
+    },
+    "/users/{userId}/healthcareAccounts/{accountId}": {
+      "schema": { "$ref": "#/entities/HealthcareAccount" },
+      "description": "Linked MyChart, MHealth, and diagnostic portals."
+    },
+    "/users/{userId}/appointments/{appointmentId}": {
+      "schema": { "$ref": "#/entities/Appointment" },
+      "description": "Scheduled healthcare appointments and reminder settings."
+    },
+    "/users/{userId}/medicalRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/MedicalRecord" },
+      "description": "Organized labs, imaging, medications, immunizations, and visit notes."
+    },
+    "/users/{userId}/wearableDevices/{deviceId}": {
+      "schema": { "$ref": "#/entities/WearableDevice" },
+      "description": "Connected fitness trackers, smartwatches, and CGMs."
+    },
+    "/users/{userId}/wearableReadings/{readingId}": {
+      "schema": { "$ref": "#/entities/WearableReading" },
+      "description": "Time-series glucose, heart rate, steps, sleep, and SpO2 readings."
+    },
+    "/users/{userId}/procedures/{procedureId}": {
+      "schema": { "$ref": "#/entities/ProcedurePlan" },
+      "description": "Tracked upcoming surgeries with pre-op checklists."
+    },
+    "/users/{userId}/insurancePlans/{planId}": {
+      "schema": { "$ref": "#/entities/InsurancePlan" },
+      "description": "Health insurance plans for cost navigation."
+    }
+  }
+}

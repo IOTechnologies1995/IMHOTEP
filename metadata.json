@@ -1,0 +1,6 @@
+{
+  "name": "Imhotep",
+  "description": "Unified healthcare hub organizing linked portals, appointment reminders, medical records, wearable & glucose metrics, surgery procedure guides, and insurance cost navigation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
